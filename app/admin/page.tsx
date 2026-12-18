@@ -230,7 +230,9 @@ export default function AdminPage() {
 
   if (checking) return <main className="admin-wrap"><div className="admin-card"><span className="mini-spinner" /> Checking your secure admin access...</div></main>;
   if (!hasSupabaseConfig) return <main className="admin-wrap"><div className="admin-card"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><h1>Admin setup</h1><p>Store connection is not configured.</p></div></main>;
-  if (!signedIn) return <main className="admin-wrap"><div className="admin-card login-card">
+  if (!signedIn) return <main className="admin-wrap">
+    {busy && <div className="task-overlay" role="status" aria-live="polite"><div className="task-card"><div className="progress-ring"><span><span className="ring-spinner" /></span></div><strong>{busyLabel}</strong><small>Please wait while we securely finish this step.</small></div></div>}
+    <div className="admin-card login-card">
     <Link className="brand" href="/">Lace<span>&</span>Logic</Link><div className="eyebrow" style={{ marginTop: 28 }}>The little store studio</div>
     <h1 style={{ fontFamily: "'Playfair Display',serif" }}>Welcome back.</h1>
     <p className="section-sub">Sign in to manage your shop, offers and customer messages.</p>
@@ -244,7 +246,7 @@ export default function AdminPage() {
     </form>
     <p className="note">Your account is protected by Supabase authentication. The email is already filled in for you.</p>
     <Link className="note" href="/">← Back to shop</Link>
-  </div></main>;
+    </div></main>;
 
   return <main className="admin-wrap">
     {busy && <div className="task-overlay" role="status" aria-live="polite"><div className="task-card"><div className="progress-ring" style={uploadProgress === null ? undefined : { background: "conic-gradient(var(--pink-dark) " + (uploadProgress * 3.6) + "deg, #f1e3e8 0deg)" }}><span>{uploadProgress === null ? <span className="ring-spinner" /> : uploadProgress + "%"}</span></div><strong>{busyLabel}</strong><small>{uploadProgress === null ? "Please wait while we finish this safely." : "Keep this page open until the upload is complete."}</small></div></div>}
