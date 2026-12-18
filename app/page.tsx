@@ -2,28 +2,35 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 
 type Product = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  price_kobo: number;
-  category: string;
-  image_path: string | null;
-  is_published: boolean;
-  is_in_stock: boolean;
+  id: string; name: string; slug: string; description: string; price_kobo: number;
+  category: string; image_path: string | null; is_published: boolean; is_in_stock: boolean;
 };
 type CartItem = { product: Product; quantity: number };
-
-const money = (kobo: number) => new Intl.NumberFormat("en-NG", {
-  style: "currency", currency: "NGN", maximumFractionDigits: 0
-}).format(kobo / 100);
+type StoreSettings = {
+  hero_image_path: string | null; background_image_path: string | null;
+  offer_title: string; offer_description: string; offer_code: string; offer_active: boolean;
+  contact_phone: string; contact_email: string; delivery_area: string;
+  location_address: string; location_landmark: string;
+};
+const defaultSettings: StoreSettings = {
+  hero_image_path: null, background_image_path: null, offer_title: "", offer_description: "",
+  offer_code: "", offer_active: false, contact_phone: "09138191460", contact_email: "",
+  delivery_area: "Ikorodu, Lagos", location_address: "", location_landmark: ""
+};
+const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(kobo / 100);
+const publicImage = (path: string | null) => path && supabase ? supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl : null;
+const whatsappNumber = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("0") ? `234${digits.slice(1)}` : digits;
+};
 
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [settings, setSettings] = useState<StoreSettings>(defaultSettings);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("All");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -32,24 +39,42 @@ export default function HomePage() {
   const [area, setArea] = useState("");
   const [landmark, setLandmark] = useState("");
   const [error, setError] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactSubject, setContactSubject] = useState("General enquiry");
+  const [contactMessage, setContactMessage] = useState("");
+  const [websiteError, setWebsiteError] = useState("");
+  const [contactStatus, setContactStatus] = useState("");
+  const [contactBusy, setContactBusy] = useState(false);
+  const [websiteOnline, setWebsiteOnline] = useState(true);
+  const [websiteLoaded, setWebsiteLoaded] = useState(false);
+  const [websiteTrap, setWebsiteTrap] = useState("");
+
+  useEffect(() => {
+    const onOnline = () => setWebsiteOnline(true);
+    const onOffline = () => setWebsiteOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    setWebsiteOnline(navigator.onLine);
+    return () => { window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline); };
+  }, []);
 
   useEffect(() => {
     let active = true;
-    async function loadProducts() {
-      if (!supabase) { setLoading(false); return; }
-      const { data, error: queryError } = await supabase
-        .from("products")
-        .select("id,name,slug,description,price_kobo,category,image_path,is_published,is_in_stock")
-        .eq("is_published", true)
-        .eq("is_in_stock", true)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: false });
+    async function loadStore() {
+      if (!supabase) { setLoading(false); setWebsiteLoaded(true); return; }
+      const [productResult, settingsResult] = await Promise.all([
+        supabase.from("products").select("id,name,slug,description,price_kobo,category,image_path,is_published,is_in_stock").eq("is_published", true).eq("is_in_stock", true).order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
+        supabase.from("store_settings").select("*").eq("id", 1).maybeSingle()
+      ]);
       if (!active) return;
-      if (queryError) setError("We couldn't load the products just now. Please refresh in a moment.");
-      else setProducts((data ?? []) as Product[]);
-      setLoading(false);
+      if (productResult.error) setWebsiteError("Our collection could not load. Please refresh the page or try again shortly.");
+      else setProducts((productResult.data ?? []) as Product[]);
+      if (settingsResult.data) setSettings({ ...defaultSettings, ...settingsResult.data } as StoreSettings);
+      setLoading(false); setWebsiteLoaded(true);
     }
-    void loadProducts();
+    void loadStore();
     return () => { active = false; };
   }, []);
 
@@ -57,6 +82,8 @@ export default function HomePage() {
   const visibleProducts = category === "All" ? products : products.filter(p => p.category === category);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   const total = cart.reduce((sum, item) => sum + item.product.price_kobo * item.quantity, 0);
+  const heroUrl = publicImage(settings.hero_image_path);
+  const backgroundUrl = publicImage(settings.background_image_path);
 
   function addToCart(product: Product) {
     setCart(current => {
@@ -73,67 +100,73 @@ export default function HomePage() {
     setError("");
     if (!cart.length) return;
     if (!customerName.trim() || !area.trim() || !landmark.trim()) {
-      setError("Please enter your name, Ikorodu area and a nearby landmark.");
-      return;
+      setError("Please enter your name, delivery area and a nearby landmark."); return;
     }
     const lines = cart.map(item => `• ${item.product.name} x${item.quantity} - ${money(item.product.price_kobo * item.quantity)}`);
-    const message = [
-      "Hello Lace&Logic! I'd like to place an order:",
-      "",
-      ...lines,
-      "",
-      `Total: ${money(total)}`,
-      `Name: ${customerName.trim()}`,
-      `Delivery area: ${area.trim()}, Ikorodu`,
-      `Landmark: ${landmark.trim()}`,
-      "",
-      "Please confirm availability and delivery fee. Thank you!"
-    ].join("\n");
-    window.open(`https://wa.me/2349138191460?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+    const orderMessage = [
+      "Hello Lace&Logic! I'd like to place an order:", "", ...lines, "",
+      `Total: ${money(total)}`, `Name: ${customerName.trim()}`,
+      `Delivery area: ${area.trim()}, ${settings.delivery_area}`, `Landmark: ${landmark.trim()}`,
+      "", "Please confirm availability and delivery fee. Thank you!"
+    ].join("\\n");
+    const number = whatsappNumber(settings.contact_phone || "09138191460");
+    window.open(`https://wa.me/${number}?text=${encodeURIComponent(orderMessage)}`, "_blank", "noopener,noreferrer");
+  }
+  async function sendContact(event: FormEvent) {
+    event.preventDefault(); setContactStatus(""); setWebsiteError("");
+    if (websiteTrap.trim()) return;
+    if (!supabase) { setWebsiteError("The contact form is temporarily unavailable. Please contact us on WhatsApp."); return; }
+    if (contactName.trim().length < 2 || contactMessage.trim().length < 5) {
+      setWebsiteError("Please enter your name and a message with at least 5 characters."); return;
+    }
+    setContactBusy(true);
+    const { error: insertError } = await supabase.from("contact_messages").insert({
+      name: contactName.trim(), email: contactEmail.trim().toLowerCase(),
+      phone: contactPhone.trim(), subject: contactSubject, message: contactMessage.trim()
+    });
+    if (insertError) setWebsiteError("We couldn't send your message. Please check your details and try again.");
+    else {
+      setContactStatus("Your message has been sent. We'll get back to you soon.");
+      setContactName(""); setContactEmail(""); setContactPhone(""); setContactSubject("General enquiry"); setContactMessage("");
+    }
+    setContactBusy(false);
   }
 
   return (
-    <main className="site-shell">
-      <div className="announcement">A LITTLE SOMETHING LOVELY • DELIVERY WITHIN IKORODU</div>
+    <main className={backgroundUrl ? "site-shell has-background-image" : "site-shell"} style={backgroundUrl ? { backgroundImage: `linear-gradient(#fffaf7e8,#fffaf7e8), url("${backgroundUrl}")` } : undefined}>
+      <div className="announcement">A LITTLE SOMETHING LOVELY • DELIVERY WITHIN {settings.delivery_area.toUpperCase()}</div>
+      {settings.offer_active && settings.offer_title && <div className="offer-banner"><strong>{settings.offer_title}</strong>{settings.offer_description && <span>{settings.offer_description}</span>}{settings.offer_code && <span className="offer-code">Use code: {settings.offer_code}</span>}</div>}
+      {!websiteOnline && <div className="offline-banner" role="alert">You are offline. Some store features may not work until your connection returns.</div>}
       <nav className="nav">
         <Link className="brand" href="/">Lace<span>&</span>Logic</Link>
-        <div className="nav-links"><a href="#shop">Shop</a><a href="#about">Our vibe</a><a href="#delivery">Delivery</a></div>
-        <div className="nav-actions">
-          <button className="btn btn-light" onClick={() => setCartOpen(true)}>Bag ({count})</button>
-          <a className="btn" href="#shop">Shop now</a>
-        </div>
+        <div className="nav-links"><a href="#shop">Shop</a><a href="#about">Our vibe</a><a href="#delivery">Delivery</a><a href="#contact">Contact</a></div>
+        <div className="nav-actions"><button className="btn btn-light" onClick={() => setCartOpen(true)}>Bag ({count})</button><a className="btn" href="#shop">Shop now</a></div>
       </nav>
 
-      <section className="hero">
-        <div>
+      <section className={heroUrl ? "hero hero-with-image" : "hero"}>
+        <div className="hero-copy">
           <div className="eyebrow">Little details. Lovely energy.</div>
           <h1>Your everyday dose of pretty.</h1>
           <p>Sweet little accessories and beauty finds to make the everyday feel a bit more you. Pick your favourites and order with us on WhatsApp.</p>
           <a className="btn" href="#shop">Find your favourites</a>
         </div>
-        <div className="hero-art" aria-hidden="true"><div className="hero-orbit"><span className="hero-flower">✿</span></div></div>
+        <div className="hero-art" aria-label="Lace&Logic collection">
+          {heroUrl ? <Image src={heroUrl} alt="Lace&Logic featured collection" width={760} height={760} priority sizes="(max-width: 620px) 90vw, 42vw" /> : <div className="hero-orbit"><span className="hero-flower">✿</span></div>}
+        </div>
       </section>
 
       <section className="section" id="shop">
-        <div className="section-head">
-          <div><div className="eyebrow">The good stuff</div><h2>Shop the collection</h2><div className="section-sub">Little treats, lovely details.</div></div>
-          <button className="btn btn-light" onClick={() => setCartOpen(true)}>View bag ({count})</button>
-        </div>
-        {!hasSupabaseConfig && <p className="note">Store setup is in progress. Products will appear here once the store database is connected.</p>}
-        {error && <p className="note" role="status">{error}</p>}
-        <div className="category-row">
-          {categories.map(item => <button key={item} className={category === item ? "chip active" : "chip"} onClick={() => setCategory(item)}>{item}</button>)}
-        </div>
+        <div className="section-head"><div><div className="eyebrow">The good stuff</div><h2>Shop the collection</h2><div className="section-sub">Little treats, lovely details.</div></div><button className="btn btn-light" onClick={() => setCartOpen(true)}>View bag ({count})</button></div>
+        {!hasSupabaseConfig && <p className="form-error" role="alert">The store connection is not configured. Please check back later.</p>}
+        {websiteError && <p className="form-error" role="alert">{websiteError}</p>}
+        <div className="category-row">{categories.map(item => <button key={item} className={category === item ? "chip active" : "chip"} onClick={() => setCategory(item)}>{item}</button>)}</div>
         <div className="product-grid">
           {loading ? <div className="empty">Getting the pretty things ready...</div> :
             visibleProducts.length === 0 ? <div className="empty">New favourites are on the way. Check back soon.</div> :
             visibleProducts.map(product => {
-              const imageUrl = product.image_path && supabase ? supabase.storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl : null;
+              const url = publicImage(product.image_path);
               return <article className="product-card" key={product.id}>
-                <div className="product-image">
-                  {imageUrl ? <Image src={imageUrl} alt={product.name} width={600} height={705} sizes="(max-width: 620px) 50vw, (max-width: 850px) 33vw, 25vw" /> : <span className="product-placeholder">✿</span>}
-                  <span className="product-tag">{product.category}</span>
-                </div>
+                <div className="product-image">{url ? <Image src={url} alt={product.name} width={600} height={705} sizes="(max-width: 620px) 50vw, (max-width: 850px) 33vw, 25vw" /> : <span className="product-placeholder">✿</span>}<span className="product-tag">{product.category}</span></div>
                 <div className="product-info"><div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}</div><span className="price">{money(product.price_kobo)}</span></div>
                 <button className="add-btn" onClick={() => addToCart(product)}>Add to bag</button>
               </article>;
@@ -141,37 +174,37 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="promise" id="about">
-        <div className="eyebrow">A little love in every detail</div>
-        <h2>Pretty things. Easy ordering.</h2>
-        <p>Thoughtful little finds for your everyday style.<br />Choose your pieces, send your order and we’ll confirm the details with you.</p>
+      <section className="promise" id="about"><div className="eyebrow">A little love in every detail</div><h2>Pretty things. Easy ordering.</h2><p>Thoughtful little finds for your everyday style.<br />Choose your pieces, send your order and we’ll confirm the details with you.</p></section>
+      <section className="section delivery-section" id="delivery">
+        <div className="eyebrow">Find us and get your order</div><h2>Delivery details</h2>
+        <div className="location-card"><div className="location-icon">⌖</div><div><h3>{settings.delivery_area}</h3><p>{settings.location_address || `Delivery is currently available within ${settings.delivery_area}.`}</p>{settings.location_landmark && <small>Nearby landmark: {settings.location_landmark}</small>}<p className="note">Enter your own area and a nearby landmark at checkout so we can confirm delivery options and fees.</p></div></div>
       </section>
-      <section className="section" id="delivery" style={{paddingTop: 58, paddingBottom: 55}}>
-        <div className="eyebrow">Delivery notes</div><h2>Ikorodu, we’ve got you.</h2>
-        <p className="section-sub">Delivery is currently available within Ikorodu, Lagos. Add your area and a nearby landmark at checkout so we can confirm delivery options and fees.</p>
+
+      <section className="contact-section" id="contact">
+        <div className="contact-intro"><div className="eyebrow">We'd love to hear from you</div><h2>Let's talk pretty.</h2><p>Questions about a product, an order or delivery? Send us a message and we'll get back to you.</p><p><strong>WhatsApp:</strong> {settings.contact_phone}</p>{settings.contact_email && <p><strong>Email:</strong> {settings.contact_email}</p>}</div>
+        <form className="contact-form" onSubmit={sendContact}>
+          <div className="admin-grid"><input className="field" required minLength={2} maxLength={80} placeholder="Your name" value={contactName} onChange={e => setContactName(e.target.value)} /><input className="field" required type="email" maxLength={254} placeholder="Email address" value={contactEmail} onChange={e => setContactEmail(e.target.value)} /><input className="field" maxLength={30} placeholder="Phone number (optional)" value={contactPhone} onChange={e => setContactPhone(e.target.value)} /><select className="field" value={contactSubject} onChange={e => setContactSubject(e.target.value)}><option>General enquiry</option><option>Product question</option><option>Order support</option><option>Delivery question</option></select></div>
+          <textarea className="field" required minLength={5} maxLength={3000} rows={5} placeholder="Write your message..." value={contactMessage} onChange={e => setContactMessage(e.target.value)} />
+          <input className="honeypot" tabIndex={-1} autoComplete="off" aria-hidden="true" value={websiteTrap} onChange={e => setWebsiteTrap(e.target.value)} />
+          {websiteError && <p className="form-error" role="alert">{websiteError}</p>}
+          {contactStatus && <p className="form-success" role="status">{contactStatus}</p>}
+          <button className="btn" disabled={contactBusy}>{contactBusy ? "Sending..." : "Send message"}</button>
+        </form>
       </section>
+
       <footer className="footer"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><span>Made for the little things. © {new Date().getFullYear()}</span><Link href="/admin">Admin</Link></footer>
 
       {cartOpen && <div className="cart-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}>
         <aside className="cart-panel" aria-label="Shopping bag">
           <div className="cart-head"><h2>Your bag ({count})</h2><button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Close bag">×</button></div>
           {!cart.length ? <p className="section-sub">Your bag is waiting for something lovely.</p> : <>
-            {cart.map(item => <div className="cart-line" key={item.product.id}>
-              <div><strong>{item.product.name}</strong><small>{money(item.product.price_kobo)} each</small></div>
-              <div className="qty"><button onClick={() => changeQuantity(item.product.id, -1)} aria-label={`Remove one ${item.product.name}`}>−</button><span>{item.quantity}</span><button onClick={() => changeQuantity(item.product.id, 1)} aria-label={`Add one ${item.product.name}`}>+</button></div>
-            </div>)}
+            {cart.map(item => <div className="cart-line" key={item.product.id}><div><strong>{item.product.name}</strong><small>{money(item.product.price_kobo)} each</small></div><div className="qty"><button onClick={() => changeQuantity(item.product.id, -1)} aria-label={`Remove one ${item.product.name}`}>−</button><span>{item.quantity}</span><button onClick={() => changeQuantity(item.product.id, 1)} aria-label={`Add one ${item.product.name}`}>+</button></div></div>)}
             <div className="cart-line"><strong>Total</strong><strong>{money(total)}</strong></div>
-            <div className="checkout-form">
-              <input className="field" placeholder="Your name" value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={80} />
-              <input className="field" placeholder="Your area in Ikorodu" value={area} onChange={e => setArea(e.target.value)} maxLength={100} />
-              <input className="field" placeholder="Nearby landmark" value={landmark} onChange={e => setLandmark(e.target.value)} maxLength={120} />
-              <p className="note">We currently deliver within Ikorodu only. Delivery fee is confirmed on WhatsApp.</p>
-              {error && <p className="note" role="alert">{error}</p>}
-              <button className="btn" onClick={checkout}>Continue on WhatsApp</button>
-            </div>
+            <div className="checkout-form"><input className="field" placeholder="Your name" value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={80} /><input className="field" placeholder="Your area" value={area} onChange={e => setArea(e.target.value)} maxLength={100} /><input className="field" placeholder="Nearby landmark" value={landmark} onChange={e => setLandmark(e.target.value)} maxLength={120} /><p className="note">Current delivery area: {settings.delivery_area}. Delivery fee is confirmed on WhatsApp.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="btn" onClick={checkout}>Continue on WhatsApp</button></div>
           </>}
         </aside>
       </div>}
+      {!websiteLoaded && <span className="sr-only">Loading store details</span>}
     </main>
   );
 }
