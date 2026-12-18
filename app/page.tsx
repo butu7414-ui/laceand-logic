@@ -53,6 +53,25 @@ export default function HomePage() {
   const [websiteOnline, setWebsiteOnline] = useState(true);
   const [websiteLoaded, setWebsiteLoaded] = useState(false);
   const [websiteTrap, setWebsiteTrap] = useState("");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [wishlistReady, setWishlistReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("lace-logic-wishlist-v1");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setSavedIds(parsed.filter((id): id is string => typeof id === "string"));
+      }
+    } catch { setSavedIds([]); }
+    finally { setWishlistReady(true); }
+  }, []);
+
+  useEffect(() => {
+    if (!wishlistReady) return;
+    try { window.localStorage.setItem("lace-logic-wishlist-v1", JSON.stringify(savedIds)); }
+    catch { /* Keep the wishlist in memory for this visit if storage is blocked. */ }
+  }, [savedIds, wishlistReady]);
 
   useEffect(() => {
     const onOnline = () => setWebsiteOnline(true);
@@ -93,6 +112,10 @@ export default function HomePage() {
   const total = cart.reduce((sum, item) => sum + item.product.price_kobo * item.quantity, 0);
   const heroUrl = publicImage(settings.hero_image_path);
   const backgroundUrl = publicImage(settings.background_image_path);
+
+  function toggleSaved(id: string) {
+    setSavedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
 
   function addToCart(product: Product) {
     setCart(current => {
@@ -177,9 +200,9 @@ export default function HomePage() {
             visibleProducts.map(product => {
               const url = publicImage(product.image_path);
               return <article className="product-card" key={product.id}>
-                <div className="product-image">{url ? <Image src={url} alt={product.name} width={600} height={705} sizes="(max-width: 620px) 50vw, (max-width: 850px) 33vw, 25vw" /> : <span className="product-placeholder">✿</span>}<span className="product-tag">{product.category}</span></div>
+                <div className="product-image">{url ? <Image src={url} alt={product.name} width={600} height={705} sizes="(max-width: 620px) 50vw, (max-width: 850px) 33vw, 25vw" /> : <span className="product-placeholder">✿</span>}<span className="product-tag">{product.category}</span><button type="button" className="wishlist-heart" aria-label={savedIds.includes(product.id) ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`} aria-pressed={savedIds.includes(product.id)} onClick={() => toggleSaved(product.id)}>{savedIds.includes(product.id) ? "♥" : "♡"}</button></div>
                 <div className="product-info"><div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}</div><span className="price">{money(product.price_kobo)}</span></div>
-                {product.is_in_stock ? <button className="add-btn" onClick={() => addToCart(product)}>Add to bag</button> : <button className="add-btn" onClick={() => window.open(`https://wa.me/${whatsappNumber(settings.contact_phone)}?text=${encodeURIComponent(`Hello Lace&Logic, please notify me when ${product.name} is back in stock.`)}`, "_blank", "noopener,noreferrer")}>Request restock alert</button>}
+                {product.is_in_stock ? <button className="add-btn" onClick={() => addToCart(product)}>Add to bag</button> : <button className="add-btn" onClick={() => window.open(`https://wa.me/${whatsappNumber(settings.contact_phone || "09138191460")}?text=${encodeURIComponent(`Hello Lace&Logic, please notify me when ${product.name} is back in stock.`)}`, "_blank", "noopener,noreferrer")}>Request restock alert</button>}
               </article>;
             })}
         </div>
@@ -225,7 +248,7 @@ export default function HomePage() {
         </form>
       </section>
 
-      <StoreExtras products={products} contactPhone={settings.contact_phone} />
+      <StoreExtras products={products} contactPhone={settings.contact_phone} savedIds={savedIds} onToggleSaved={toggleSaved} />
 
       <footer className="footer"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><span>Made for the little things. © {new Date().getFullYear()}</span><div className="footer-links"><Link href="/gallery">Gallery</Link><Link href="/privacy-policy">Privacy policy</Link></div></footer>
 
