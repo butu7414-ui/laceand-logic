@@ -281,3 +281,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .retention-product,.wishlist-item { align-items:flex-start; }
   .retention-product div,.wishlist-item div { flex:1; }
 }
+
+.wishlist-heart { position:absolute; right:12px; top:12px; z-index:2; width:38px; height:38px; display:grid; place-items:center; border:1px solid #ead9df; border-radius:50%; background:#fffaf7ed; color:#9d4f6d; font-size:22px; line-height:1; }
+.wishlist-heart[aria-pressed="true"] { background:#f4dce5; color:#a33d65; }
