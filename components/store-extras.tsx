@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 
 type Product = {
   id: string;
@@ -125,7 +125,7 @@ export default function StoreExtras({ products, contactPhone, savedIds, onToggle
             <div className="eyebrow">Your thoughts matter</div><h3>Share a customer review</h3>
             <input className="field" required minLength={2} maxLength={80} placeholder="Your name" value={reviewName} onChange={(event) => setReviewName(event.target.value)} />
             <select className="field" value={reviewRating} onChange={(event) => setReviewRating(event.target.value)} aria-label="Your rating">
-              <option value="5">★★★★★ · Loved it</option><option value="4">★★★★☆ · Really nice</option><option value="3">★★★☆☆ · It's okay</option><option value="2">★★☆☆☆ · Could be better</option><option value="1">★☆☆☆☆ · Not for me</option>
+              <option value="5">★★★★★ · Loved it</option><option value="4">★★★★☆ · Really nice</option><option value="3">★★★☆☆ · It&apos;s okay</option><option value="2">★★☆☆☆ · Could be better</option><option value="1">★☆☆☆☆ · Not for me</option>
             </select>
             <textarea className="field" required minLength={5} maxLength={1000} rows={3} placeholder="Tell us what you think..." value={reviewText} onChange={(event) => setReviewText(event.target.value)} />
             <button className="btn btn-light" type="submit">Send review on WhatsApp</button>
