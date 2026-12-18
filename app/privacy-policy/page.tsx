@@ -30,7 +30,7 @@ export default function PrivacyPolicyPage() {
         <h2>6. Your choices</h2>
         <p>You can choose not to submit the contact form. You can ask us to correct or delete information you previously sent, subject to records we are required or reasonably need to retain.</p>
         <h2>7. Children</h2>
-        <p>Our website is intended for people who can make their own shopping decisions or who have permission from a parent or guardian. Please do not submit another person's personal information without permission.</p>
+        <p>Our website is intended for people who can make their own shopping decisions or who have permission from a parent or guardian. Please do not submit another person&apos;s personal information without permission.</p>
         <h2>8. Changes and contact</h2>
         <p>We may update this policy when our website or practices change. For a privacy question or request, contact Lace&Logic through the <Link href="/#contact">website contact section</Link> or WhatsApp on 09138191460.</p>
       </article>
