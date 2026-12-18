@@ -15,7 +15,7 @@ type Product = {
   created_at: string;
 };
 
-type Props = { products: Product[]; contactPhone: string };
+type Props = { products: Product[]; contactPhone: string; savedIds: string[]; onToggleSaved: (id: string) => void };
 
 const money = (value: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(value / 100);
@@ -30,35 +30,10 @@ function openWhatsApp(phone: string, message: string) {
   window.open(`https://wa.me/${number}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
 }
 
-export default function StoreExtras({ products, contactPhone }: Props) {
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+export default function StoreExtras({ products, contactPhone, savedIds, onToggleSaved }: Props) {
   const [reviewName, setReviewName] = useState("");
   const [reviewText, setReviewText] = useState("");
   const [reviewRating, setReviewRating] = useState("5");
-  const [storageReady, setStorageReady] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("lace-logic-wishlist-v1");
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) setSavedIds(parsed.filter((id): id is string => typeof id === "string"));
-      }
-    } catch {
-      setSavedIds([]);
-    } finally {
-      setStorageReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!storageReady) return;
-    try {
-      window.localStorage.setItem("lace-logic-wishlist-v1", JSON.stringify(savedIds));
-    } catch {
-      // Wishlist still works for this visit when browser storage is unavailable.
-    }
-  }, [savedIds, storageReady]);
 
   const savedProducts = useMemo(
     () => products.filter((product) => savedIds.includes(product.id)),
@@ -69,10 +44,6 @@ export default function StoreExtras({ products, contactPhone }: Props) {
     [products]
   );
   const unavailable = products.filter((product) => !product.is_in_stock);
-
-  function toggleSaved(id: string) {
-    setSavedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-  }
 
   function sendReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,7 +73,7 @@ export default function StoreExtras({ products, contactPhone }: Props) {
               {newArrivals.map((product) => (
                 <article className="retention-product" key={product.id}>
                   <div><strong>{product.name}</strong><span>{money(product.price_kobo)}</span></div>
-                  <button type="button" className="save-button" aria-pressed={savedIds.includes(product.id)} onClick={() => toggleSaved(product.id)}>
+                  <button type="button" className="save-button" aria-pressed={savedIds.includes(product.id)} onClick={() => onToggleSaved(product.id)}>
                     {savedIds.includes(product.id) ? "♥ Saved" : "♡ Save"}
                   </button>
                 </article>
