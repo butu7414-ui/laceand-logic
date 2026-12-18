@@ -108,7 +108,7 @@ export default function HomePage() {
       `Total: ${money(total)}`, `Name: ${customerName.trim()}`,
       `Delivery area: ${area.trim()}, ${settings.delivery_area}`, `Landmark: ${landmark.trim()}`,
       "", "Please confirm availability and delivery fee. Thank you!"
-    ].join("\\n");
+    ].join("\n");
     const number = whatsappNumber(settings.contact_phone || "09138191460");
     window.open(`https://wa.me/${number}?text=${encodeURIComponent(orderMessage)}`, "_blank", "noopener,noreferrer");
   }
