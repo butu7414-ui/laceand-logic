@@ -35,6 +35,8 @@ export default function HomePage() {
   const [category, setCategory] = useState("All");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [addedProduct, setAddedProduct] = useState<Product | null>(null);
+  const [animationKey, setAnimationKey] = useState(0);
   const [customerName, setCustomerName] = useState("");
   const [area, setArea] = useState("");
   const [landmark, setLandmark] = useState("");
@@ -92,6 +94,8 @@ export default function HomePage() {
       return [...current, { product, quantity: 1 }];
     });
     setCartOpen(true);
+    setAddedProduct(product);
+    setAnimationKey(key => key + 1);
   }
   function changeQuantity(id: string, delta: number) {
     setCart(current => current.map(item => item.product.id === id ? { ...item, quantity: item.quantity + delta } : item).filter(item => item.quantity > 0));
@@ -174,6 +178,28 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="inspiration-section" aria-labelledby="inspiration-title">
+        <div className="inspiration-heading">
+          <div className="eyebrow">A little moodboard</div>
+          <h2 id="inspiration-title">The pretty details edit</h2>
+          <p>Style inspiration for your next little treat. These editorial photos are moodboard images, not items for sale.</p>
+        </div>
+        <div className="inspiration-grid">
+          <figure className="inspiration-card inspiration-tall">
+            <img src="https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=900&q=80" alt="Delicate gold jewellery styled as an accessory moodboard" loading="lazy" />
+            <figcaption>Everyday sparkle</figcaption>
+          </figure>
+          <figure className="inspiration-card">
+            <img src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=900&q=80" alt="Soft beauty products arranged on a vanity" loading="lazy" />
+            <figcaption>Soft beauty moments</figcaption>
+          </figure>
+          <figure className="inspiration-card">
+            <img src="https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=900&q=80" alt="Minimal jewellery details and styling inspiration" loading="lazy" />
+            <figcaption>Little finishing touches</figcaption>
+          </figure>
+        </div>
+      </section>
+
       <section className="promise" id="about"><div className="eyebrow">A little love in every detail</div><h2>Pretty things. Easy ordering.</h2><p>Thoughtful little finds for your everyday style.<br />Choose your pieces, send your order and we’ll confirm the details with you.</p></section>
       <section className="section delivery-section" id="delivery">
         <div className="eyebrow">Find us and get your order</div><h2>Delivery details</h2>
@@ -198,11 +224,15 @@ export default function HomePage() {
         <aside className="cart-panel" aria-label="Shopping bag">
           <div className="cart-head"><h2>Your bag ({count})</h2><button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Close bag">×</button></div>
           {!cart.length ? <p className="section-sub">Your bag is waiting for something lovely.</p> : <>
-            {cart.map(item => <div className="cart-line" key={item.product.id}><div><strong>{item.product.name}</strong><small>{money(item.product.price_kobo)} each</small></div><div className="qty"><button onClick={() => changeQuantity(item.product.id, -1)} aria-label={`Remove one ${item.product.name}`}>−</button><span>{item.quantity}</span><button onClick={() => changeQuantity(item.product.id, 1)} aria-label={`Add one ${item.product.name}`}>+</button></div></div>)}
+            {cart.map(item => <div className="cart-line cart-product-line" key={item.product.id}><div className="cart-product-detail"><div className="cart-item-photo">{publicImage(item.product.image_path) ? <img src={publicImage(item.product.image_path) ?? ""} alt={item.product.name} /> : <span>✿</span>}</div><div><strong>{item.product.name}</strong><small>{money(item.product.price_kobo)} each</small></div></div><div className="qty"><button onClick={() => changeQuantity(item.product.id, -1)} aria-label={`Remove one ${item.product.name}`}>−</button><span>{item.quantity}</span><button onClick={() => changeQuantity(item.product.id, 1)} aria-label={`Add one ${item.product.name}`}>+</button></div></div>)}
             <div className="cart-line"><strong>Total</strong><strong>{money(total)}</strong></div>
             <div className="checkout-form"><input className="field" placeholder="Your name" value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={80} /><input className="field" placeholder="Your area" value={area} onChange={e => setArea(e.target.value)} maxLength={100} /><input className="field" placeholder="Nearby landmark" value={landmark} onChange={e => setLandmark(e.target.value)} maxLength={120} /><p className="note">Current delivery area: {settings.delivery_area}. Delivery fee is confirmed on WhatsApp.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="btn" onClick={checkout}>Continue on WhatsApp</button></div>
           </>}
         </aside>
+      </div>}
+      {addedProduct && <div key={animationKey} className="add-flight" onAnimationEnd={() => setAddedProduct(null)} aria-live="polite">
+        <div className="flight-product">{publicImage(addedProduct.image_path) ? <img src={publicImage(addedProduct.image_path) ?? ""} alt="" /> : <span>✿</span>}</div>
+        <div className="flight-bag"><span className="bag-symbol">♡</span><strong>Added to your bag</strong></div>
       </div>}
       {!websiteLoaded && <span className="sr-only">Loading store details</span>}
     </main>
