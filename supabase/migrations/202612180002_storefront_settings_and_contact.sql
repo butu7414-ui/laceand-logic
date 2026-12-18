@@ -22,10 +22,19 @@ drop policy if exists "Public can read store settings" on public.store_settings;
 create policy "Public can read store settings" on public.store_settings
   for select to anon, authenticated using (true);
 drop policy if exists "Admins can manage store settings" on public.store_settings;
-create policy "Admins can manage store settings" on public.store_settings
-  for all to authenticated
+drop policy if exists "Admins can insert store settings" on public.store_settings;
+drop policy if exists "Admins can update store settings" on public.store_settings;
+drop policy if exists "Admins can delete store settings" on public.store_settings;
+create policy "Admins can insert store settings" on public.store_settings
+  for insert to authenticated
+  with check (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins can update store settings" on public.store_settings
+  for update to authenticated
   using (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin')
   with check (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin');
+create policy "Admins can delete store settings" on public.store_settings
+  for delete to authenticated
+  using (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin');
 grant select on public.store_settings to anon, authenticated;
 grant insert, update, delete on public.store_settings to authenticated;
 
