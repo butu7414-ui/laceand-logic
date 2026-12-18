@@ -29,6 +29,47 @@ const naira = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currenc
 const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const imageUrl = (path: string | null) => path && supabase ? supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl : null;
 
+async function uploadImageWithProgress(file: File, path: string, onProgress: (value: number) => void): Promise<void> {
+  if (!supabase) throw new Error("STORE_NOT_CONNECTED");
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error || !data.session) throw new Error("ADMIN_SESSION_EXPIRED");
+  if (data.session.user.app_metadata?.role !== "admin") throw new Error("ADMIN_ROLE_REFRESH_REQUIRED");
+  const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!projectUrl || !publishableKey) throw new Error("STORE_NOT_CONNECTED");
+  const safePath = path.split("/").map(encodeURIComponent).join("/");
+  await new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", projectUrl + "/storage/v1/object/product-images/" + safePath);
+    request.setRequestHeader("apikey", publishableKey);
+    request.setRequestHeader("Authorization", "Bearer " + data.session.access_token);
+    request.setRequestHeader("Content-Type", file.type);
+    request.setRequestHeader("x-upsert", "false");
+    request.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100))); };
+    request.onerror = () => reject(new Error("NETWORK_ERROR"));
+    request.onabort = () => reject(new Error("UPLOAD_CANCELLED"));
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) { onProgress(100); resolve(); return; }
+      let code = "";
+      try { const body = JSON.parse(request.responseText) as { error?: string; message?: string; statusCode?: string }; code = body.error || body.message || body.statusCode || ""; } catch { /* Ignore unreadable server response. */ }
+      reject(new Error("STORAGE_" + request.status + "_" + code));
+    };
+    request.send(file);
+  });
+}
+
+function uploadMessage(reason: unknown): string {
+  const detail = reason instanceof Error ? reason.message : "";
+  if (detail.includes("ADMIN_SESSION_EXPIRED") || detail.includes("ADMIN_ROLE_REFRESH_REQUIRED")) return "Your admin session needs a quick refresh. Sign out, sign in again, then upload your photo.";
+  if (detail.includes("NETWORK_ERROR")) return "Your internet connection interrupted the upload. Your product details are safe. Please try again.";
+  if (detail.includes("STORAGE_403")) return "Your admin account is signed in, but photo storage did not approve this upload. Sign out and sign in again. If it repeats, contact support.";
+  if (detail.includes("STORAGE_413") || detail.includes("Payload too large")) return "That photo is too large. Please choose an image under 5 MB.";
+  if (detail.includes("STORAGE_415") || detail.includes("mime type")) return "That image format is not supported. Please use JPG, PNG or WebP.";
+  if (detail.includes("STORAGE_404") || detail.includes("Bucket not found")) return "The photo library is temporarily unavailable. Please try again in a moment.";
+  if (detail.includes("STORE_NOT_CONNECTED")) return "The store connection is unavailable right now. Please refresh the page and try again.";
+  return "We couldn’t finish uploading that photo. Your existing products and images have not been removed. Please try again.";
+}
+
 export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [signedIn, setSignedIn] = useState(false);
@@ -46,6 +87,8 @@ export default function AdminPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("Working on it...");
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -78,7 +121,7 @@ export default function AdminPage() {
   useEffect(() => { void checkAdmin(); }, [checkAdmin]);
 
   async function signIn(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMessage(""); setError("");
+    event.preventDefault(); setBusy(true); setBusyLabel("Signing you in..."); setUploadProgress(null); setMessage(""); setError("");
     if (!supabase) { setMessage("Store login is not connected. Please try again later."); setBusy(false); return; }
     const { error: authError } = await supabase.auth.signInWithPassword({ email: ADMIN_EMAIL, password });
     if (authError) setMessage("Password not accepted. Check it and try again.");
@@ -111,7 +154,7 @@ export default function AdminPage() {
     if (!name.trim() || name.trim().length < 2 || !Number.isFinite(amount) || amount < 0 || amount > 100000000) {
       setError("Enter a product name and a valid price in Naira."); return;
     }
-    setBusy(true);
+    setBusy(true); setBusyLabel(photo ? "Uploading product photo..." : "Saving product..."); setUploadProgress(photo ? 0 : null);
     let imagePath = currentImage;
     if (photo) {
       if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 5 * 1024 * 1024) {
@@ -119,9 +162,13 @@ export default function AdminPage() {
       }
       const extension = photo.type === "image/png" ? "png" : photo.type === "image/webp" ? "webp" : "jpg";
       const path = `products/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("product-images").upload(path, photo, { upsert: false, contentType: photo.type });
-      if (uploadError) { setError("Photo upload failed. Check your connection and the product-images storage bucket."); setBusy(false); return; }
-      imagePath = path;
+      try {
+        await uploadImageWithProgress(photo, path, setUploadProgress);
+        imagePath = path;
+        setBusyLabel("Saving product details..."); setUploadProgress(null);
+      } catch (uploadError) {
+        setError(uploadMessage(uploadError)); setBusy(false); setUploadProgress(null); return;
+      }
     }
     const record = {
       name: name.trim(), slug: `${slugify(name)}-${Math.random().toString(36).slice(2, 7)}`,
@@ -138,7 +185,7 @@ export default function AdminPage() {
   }
   async function deleteProduct(product: Product) {
     if (!supabase || !window.confirm(`Delete ${product.name}? This cannot be undone.`)) return;
-    setBusy(true); setError("");
+    setBusy(true); setBusyLabel("Removing product..."); setUploadProgress(null); setError("");
     const { error: deleteError } = await supabase.from("products").delete().eq("id", product.id);
     if (deleteError) setError("Product could not be deleted. Try again.");
     else { setMessage("Product deleted."); await loadProducts(); }
@@ -149,22 +196,22 @@ export default function AdminPage() {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
       setError("Choose a JPG, PNG or WebP image under 5 MB."); return;
     }
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setBusyLabel("Uploading website image..."); setUploadProgress(0); setError(""); setMessage("");
     const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-    const path = `site/${kind}-${Date.now()}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from("product-images").upload(path, file, { upsert: false, contentType: file.type });
-    if (uploadError) setError("Image upload failed. Check your connection and storage permissions.");
-    else {
+    const path = "site/" + kind + "-" + crypto.randomUUID() + "." + extension;
+    try {
+      await uploadImageWithProgress(file, path, setUploadProgress);
+      setBusyLabel("Saving website image..."); setUploadProgress(null);
       const next = { ...settings, [kind]: path, updated_at: new Date().toISOString() };
       const { error: saveError } = await supabase.from("store_settings").upsert(next);
-      if (saveError) setError("Image uploaded but settings could not be saved. Please try saving the settings again.");
-      else { setSettings(next); setMessage("Website image updated."); }
-    }
-    setBusy(false);
+      if (saveError) setError("The photo uploaded, but we couldn’t apply it to the website yet. Press Save website settings to finish.");
+      else { setSettings(next); setMessage("Your website photo is updated."); }
+    } catch (uploadError) { setError(uploadMessage(uploadError)); }
+    setBusy(false); setUploadProgress(null);
   }
   async function saveSettings(event: FormEvent) {
     event.preventDefault(); if (!supabase) return;
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setBusyLabel("Saving website settings..."); setUploadProgress(null); setError(""); setMessage("");
     const { error: saveError } = await supabase.from("store_settings").upsert({ ...settings, updated_at: new Date().toISOString() });
     if (saveError) setError("Settings could not be saved. Check your connection and try again.");
     else setMessage("Website settings saved.");
@@ -172,16 +219,19 @@ export default function AdminPage() {
   }
   async function markHandled(item: ContactMessage) {
     if (!supabase) return;
+    setBusy(true); setBusyLabel("Updating customer message..."); setUploadProgress(null);
     const { error: updateError } = await supabase.from("contact_messages").update({ status: "handled" }).eq("id", item.id);
-    if (updateError) setError("Could not update this message.");
+    if (updateError) setError("We couldn’t update that message just now. Please try again.");
     else await loadMessages();
+    setBusy(false);
   }
   async function signOut() {
     if (!supabase) return;
-    await supabase.auth.signOut(); setSignedIn(false); setProducts([]); setMessages([]);
+    setBusy(true); setBusyLabel("Signing out...");
+    await supabase.auth.signOut(); setSignedIn(false); setProducts([]); setMessages([]); setBusy(false);
   }
 
-  if (checking) return <main className="admin-wrap"><div className="admin-card">Checking admin access...</div></main>;
+  if (checking) return <main className="admin-wrap"><div className="admin-card"><span className="mini-spinner" /> Checking your secure admin access...</div></main>;
   if (!hasSupabaseConfig) return <main className="admin-wrap"><div className="admin-card"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><h1>Admin setup</h1><p>Store connection is not configured.</p></div></main>;
   if (!signedIn) return <main className="admin-wrap"><div className="admin-card login-card">
     <Link className="brand" href="/">Lace<span>&</span>Logic</Link><div className="eyebrow" style={{ marginTop: 28 }}>The little store studio</div>
@@ -200,7 +250,8 @@ export default function AdminPage() {
   </div></main>;
 
   return <main className="admin-wrap">
-    <div className="nav admin-nav"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><div className="admin-nav-links"><a href="#products">Products</a><a href="#website">Website</a><a href="#messages">Messages</a></div><button className="btn btn-light" onClick={signOut}>Sign out</button></div>
+    {busy && <div className="task-overlay" role="status" aria-live="polite"><div className="task-card"><div className="progress-ring" style={uploadProgress === null ? undefined : { background: "conic-gradient(var(--pink-dark) " + (uploadProgress * 3.6) + "deg, #f1e3e8 0deg)" }}><span>{uploadProgress === null ? <span className="ring-spinner" /> : uploadProgress + "%"}</span></div><strong>{busyLabel}</strong><small>{uploadProgress === null ? "Please wait while we finish this safely." : "Keep this page open until the upload is complete."}</small></div></div>}
+    <div className="nav admin-nav"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><div className="admin-nav-links"><a href="#products">Products</a><a href="#website">Website</a><a href="#messages">Messages</a></div><button className="btn btn-light" onClick={signOut} disabled={busy}>Sign out</button></div>
     <div className="admin-welcome"><div><div className="eyebrow">Your store, your rules</div><h1>Store dashboard</h1><p>Manage products, homepage visuals, offers, delivery information and customer enquiries.</p></div><div className="dashboard-stats"><span><strong>{products.length}</strong> products</span><span><strong>{messages.filter(item => item.status === "new").length}</strong> new messages</span></div></div>
     {(error || message) && <div className={error ? "admin-alert error" : "admin-alert success"} role={error ? "alert" : "status"}>{error || message}<button type="button" onClick={() => { setError(""); setMessage(""); }} aria-label="Dismiss message">×</button></div>}
 
@@ -226,7 +277,7 @@ export default function AdminPage() {
             {url ? <Image src={url} alt="" width={58} height={58} /> : <div className="admin-thumb-placeholder">✿</div>}
             <div className="admin-product-info"><strong>{product.name}</strong><small>{naira(product.price_kobo)} · {product.category}</small></div>
             <span className="status">{product.is_published ? "Published" : "Draft"} · {product.is_in_stock ? "In stock" : "Out"}</span>
-            <button className="btn btn-light" onClick={() => editProduct(product)}>Edit</button><button className="btn btn-light" onClick={() => void deleteProduct(product)} disabled={busy}>Delete</button>
+            <button className="btn btn-light" onClick={() => editProduct(product)} disabled={busy}>Edit</button><button className="btn btn-light" onClick={() => void deleteProduct(product)} disabled={busy}>Delete</button>
           </div>;
         })}
       </div>
@@ -236,8 +287,8 @@ export default function AdminPage() {
       <div className="eyebrow">Homepage and store details</div><h2>Make the website yours</h2>
       <p className="section-sub">Add your own photos, promotion and delivery information. Images must be JPG, PNG or WebP under 5 MB.</p>
       <div className="admin-media-grid">
-        <div className="media-control"><strong>Homepage hero image</strong>{imageUrl(settings.hero_image_path) && <Image src={imageUrl(settings.hero_image_path)!} alt="Current hero" width={420} height={220} className="media-preview" />}<input className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => void uploadSiteImage("hero_image_path", e.target.files?.[0])} /></div>
-        <div className="media-control"><strong>Website background image</strong>{imageUrl(settings.background_image_path) && <Image src={imageUrl(settings.background_image_path)!} alt="Current background" width={420} height={220} className="media-preview" />}<input className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => void uploadSiteImage("background_image_path", e.target.files?.[0])} /></div>
+        <div className="media-control"><strong>Homepage hero image</strong>{imageUrl(settings.hero_image_path) && <Image src={imageUrl(settings.hero_image_path)!} alt="Current hero" width={420} height={220} className="media-preview" />}<input className="field" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void uploadSiteImage("hero_image_path", file); e.currentTarget.value = ""; }} /></div>
+        <div className="media-control"><strong>Website background image</strong>{imageUrl(settings.background_image_path) && <Image src={imageUrl(settings.background_image_path)!} alt="Current background" width={420} height={220} className="media-preview" />}<input className="field" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void uploadSiteImage("background_image_path", file); e.currentTarget.value = ""; }} /></div>
       </div>
       <form onSubmit={saveSettings}>
         <h3>Special offer</h3><div className="admin-grid">
@@ -262,7 +313,7 @@ export default function AdminPage() {
       {messages.length === 0 ? <p className="empty">No customer messages yet.</p> : <div className="inbox-list">{messages.map(item => <article className="inbox-item" key={item.id}>
         <div className="inbox-top"><div><strong>{item.name}</strong><span>{item.email}{item.phone ? ` · ${item.phone}` : ""}</span></div><span className={item.status === "new" ? "status status-new" : "status"}>{item.status}</span></div>
         <strong>{item.subject}</strong><p>{item.message}</p><small>{new Date(item.created_at).toLocaleString("en-NG")}</small>
-        {item.status === "new" && <button className="btn btn-light" onClick={() => void markHandled(item)}>Mark as handled</button>}
+        {item.status === "new" && <button className="btn btn-light" onClick={() => void markHandled(item)} disabled={busy}>Mark as handled</button>}
       </article>)}</div>}
     </section>
     <p className="note admin-footnote">Tip: use compressed photos for faster loading on mobile data. The storefront remains usable when a customer has a slow connection.</p>
