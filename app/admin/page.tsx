@@ -118,7 +118,7 @@ export default function AdminPage() {
   if (checking) return <main className="admin-wrap"><div className="admin-card">Checking admin access...</div></main>;
   if (!hasSupabaseConfig) return <main className="admin-wrap"><div className="admin-card"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><h1>Admin setup</h1><p>Supabase environment variables are not configured.</p></div></main>;
   if (!signedIn) return <main className="admin-wrap"><div className="admin-card" style={{ maxWidth: 430 }}>
-    <a className="brand" href="/">Lace<span>&</span>Logic</a><h1 style={{ fontFamily: "'Playfair Display',serif" }}>Store admin</h1>
+    <Link className="brand" href="/">Lace<span>&</span>Logic</Link><h1 style={{ fontFamily: "'Playfair Display',serif" }}>Store admin</h1>
     <p className="section-sub">Sign in with your authorised store admin account.</p>
     <form className="checkout-form" onSubmit={signIn}>
       <input className="field" type="email" autoComplete="username" required placeholder="Email address" value={email} onChange={e => setEmail(e.target.value)} />
@@ -130,7 +130,7 @@ export default function AdminPage() {
   </div></main>;
 
   return <main className="admin-wrap">
-    <div className="nav" style={{ maxWidth: 940 }}><a className="brand" href="/">Lace<span>&</span>Logic</a><button className="btn btn-light" onClick={signOut}>Sign out</button></div>
+    <div className="nav" style={{ maxWidth: 940 }}><Link className="brand" href="/">Lace<span>&</span>Logic</Link><button className="btn btn-light" onClick={signOut}>Sign out</button></div>
     <section className="admin-card">
       <div className="eyebrow">Store management</div><h1 style={{ font: "600 34px 'Playfair Display',serif" }}>{editingId ? "Edit product" : "Add a product"}</h1>
       <p className="section-sub">Add product details and upload a clear photo. Prices are entered in Naira.</p>
