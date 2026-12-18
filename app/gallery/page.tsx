@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 
 type Product = {
   id: string;
