@@ -31,45 +31,40 @@ const imageUrl = (path: string | null) => path && supabase ? supabase.storage.fr
 
 async function uploadImageWithProgress(file: File, path: string, onProgress: (value: number) => void): Promise<void> {
   if (!supabase) throw new Error("STORE_NOT_CONNECTED");
-  const { data, error } = await supabase.auth.refreshSession();
-  if (error) throw new Error("ADMIN_SESSION_EXPIRED");
-  const session = data.session;
-  if (!session) throw new Error("ADMIN_SESSION_EXPIRED");
-  if (session.user.app_metadata?.role !== "admin") throw new Error("ADMIN_ROLE_REFRESH_REQUIRED");
-  const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!projectUrl || !publishableKey) throw new Error("STORE_NOT_CONNECTED");
-  const safePath = path.split("/").map(encodeURIComponent).join("/");
-  await new Promise<void>((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open("POST", projectUrl + "/storage/v1/object/product-images/" + safePath);
-    request.setRequestHeader("apikey", publishableKey);
-    request.setRequestHeader("Authorization", "Bearer " + session.access_token);
-    request.setRequestHeader("Content-Type", file.type);
-    request.setRequestHeader("x-upsert", "false");
-    request.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100))); };
-    request.onerror = () => reject(new Error("NETWORK_ERROR"));
-    request.onabort = () => reject(new Error("UPLOAD_CANCELLED"));
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300) { onProgress(100); resolve(); return; }
-      let code = "";
-      try { const body = JSON.parse(request.responseText) as { error?: string; message?: string; statusCode?: string }; code = body.error || body.message || body.statusCode || ""; } catch { /* Ignore unreadable server response. */ }
-      reject(new Error("STORAGE_" + request.status + "_" + code));
-    };
-    request.send(file);
-  });
+
+  // Refresh the session first so Storage receives the latest admin app_metadata claim.
+  const { data, error: sessionError } = await supabase.auth.refreshSession();
+  if (sessionError || !data.session) throw new Error("ADMIN_SESSION_EXPIRED");
+  if (data.session.user.app_metadata?.role !== "admin") throw new Error("ADMIN_ROLE_REFRESH_REQUIRED");
+
+  // Use Supabase's Storage SDK rather than a hand-built HTTP request. The SDK
+  // handles the project's Storage endpoint, auth headers and response parsing.
+  const { error: uploadError } = await supabase.storage
+    .from("product-images")
+    .upload(path, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false
+    });
+
+  if (uploadError) {
+    const status = "statusCode" in uploadError ? String(uploadError.statusCode ?? "") : "";
+    throw new Error("STORAGE_" + status + "_" + uploadError.message);
+  }
+  onProgress(100);
 }
 
 function uploadMessage(reason: unknown): string {
   const detail = reason instanceof Error ? reason.message : "";
   if (detail.includes("ADMIN_SESSION_EXPIRED") || detail.includes("ADMIN_ROLE_REFRESH_REQUIRED")) return "Your admin session needs a quick refresh. Sign out, sign in again, then upload your photo.";
   if (detail.includes("NETWORK_ERROR")) return "Your internet connection interrupted the upload. Your product details are safe. Please try again.";
-  if (detail.includes("STORAGE_403")) return "Your admin account is signed in, but photo storage did not approve this upload. Sign out and sign in again. If it repeats, contact support.";
-  if (detail.includes("STORAGE_413") || detail.includes("Payload too large")) return "That photo is too large. Please choose an image under 5 MB.";
-  if (detail.includes("STORAGE_415") || detail.includes("mime type")) return "That image format is not supported. Please use JPG, PNG or WebP.";
-  if (detail.includes("STORAGE_404") || detail.includes("Bucket not found")) return "The photo library is temporarily unavailable. Please try again in a moment.";
-  if (detail.includes("STORE_NOT_CONNECTED")) return "The store connection is unavailable right now. Please refresh the page and try again.";
-  return "We couldn’t finish uploading that photo. Your existing products and images have not been removed. Please try again.";
+  if (detail.includes("STORAGE_403") || detail.toLowerCase().includes("row-level security") || detail.toLowerCase().includes("unauthorized")) return "Your admin session needs a refresh before photos can be added. Sign out, sign back in, and try again. Your product details are still safe.";
+  if (detail.includes("STORAGE_413") || detail.includes("Payload too large")) return "This photo is over the 5 MB limit. Choose a smaller image and try again.";
+  if (detail.includes("STORAGE_415") || detail.toLowerCase().includes("mime type")) return "Please choose a JPG, PNG or WebP photo.";
+  if (detail.includes("STORAGE_404") || detail.toLowerCase().includes("bucket not found")) return "The photo library is not responding right now. Please try again shortly.";
+  if (detail.includes("STORE_NOT_CONNECTED")) return "The store connection needs a refresh. Reload this page and try again.";
+  if (detail.includes("NETWORK_ERROR") || detail.toLowerCase().includes("fetch")) return "The connection paused before the photo finished. Your existing products are safe. Please retry when your internet is steady.";
+  return "We couldn’t add that photo just now. Your product details are safe. Try again with a smaller JPG, PNG or WebP image.";
 }
 
 export default function AdminPage() {
@@ -156,7 +151,7 @@ export default function AdminPage() {
     if (!name.trim() || name.trim().length < 2 || !Number.isFinite(amount) || amount < 0 || amount > 100000000) {
       setError("Enter a product name and a valid price in Naira."); return;
     }
-    setBusy(true); setBusyLabel(photo ? "Uploading product photo..." : "Saving product..."); setUploadProgress(photo ? 0 : null);
+    setBusy(true); setBusyLabel(photo ? "Adding your product photo..." : "Saving product..."); setUploadProgress(null);
     let imagePath = currentImage;
     if (photo) {
       if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 5 * 1024 * 1024) {
@@ -198,7 +193,7 @@ export default function AdminPage() {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
       setError("Choose a JPG, PNG or WebP image under 5 MB."); return;
     }
-    setBusy(true); setBusyLabel("Uploading website image..."); setUploadProgress(0); setError(""); setMessage("");
+    setBusy(true); setBusyLabel("Updating your website photo..."); setUploadProgress(null); setError(""); setMessage("");
     const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = "site/" + kind + "-" + crypto.randomUUID() + "." + extension;
     try {
