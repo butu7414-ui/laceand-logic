@@ -78,8 +78,8 @@ export default function AdminPage() {
     setBusy(true);
     let imagePath = currentImage;
     if (photo) {
-      if (!photo.type.startsWith("image/") || photo.size > 5 * 1024 * 1024) {
-        setMessage("Choose an image under 5 MB."); setBusy(false); return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 5 * 1024 * 1024) {
+        setMessage("Choose a JPG, PNG or WebP image under 5 MB."); setBusy(false); return;
       }
       const extension = photo.name.split(".").pop()?.toLowerCase() || "jpg";
       const path = `${crypto.randomUUID()}.${extension}`;
