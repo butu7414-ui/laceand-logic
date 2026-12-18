@@ -63,6 +63,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!addedProduct) return;
+    const timeout = window.setTimeout(() => setAddedProduct(null), 1600);
+    return () => window.clearTimeout(timeout);
+  }, [addedProduct, animationKey]);
+
+  useEffect(() => {
     let active = true;
     async function loadStore() {
       if (!supabase) { setLoading(false); setWebsiteLoaded(true); return; }
