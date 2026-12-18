@@ -4,10 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import StoreExtras from "@/components/store-extras";
 
 type Product = {
   id: string; name: string; slug: string; description: string; price_kobo: number;
-  category: string; image_path: string | null; is_published: boolean; is_in_stock: boolean;
+  category: string; image_path: string | null; is_published: boolean; is_in_stock: boolean; created_at: string;
 };
 type CartItem = { product: Product; quantity: number };
 type StoreSettings = {
@@ -73,7 +74,7 @@ export default function HomePage() {
     async function loadStore() {
       if (!supabase) { setLoading(false); setWebsiteLoaded(true); return; }
       const [productResult, settingsResult] = await Promise.all([
-        supabase.from("products").select("id,name,slug,description,price_kobo,category,image_path,is_published,is_in_stock").eq("is_published", true).eq("is_in_stock", true).order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
+        supabase.from("products") .select("id,name,slug,description,price_kobo,category,image_path,is_published,is_in_stock,created_at").eq("is_published", true).order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
         supabase.from("store_settings").select("*").eq("id", 1).maybeSingle()
       ]);
       if (!active) return;
@@ -178,7 +179,7 @@ export default function HomePage() {
               return <article className="product-card" key={product.id}>
                 <div className="product-image">{url ? <Image src={url} alt={product.name} width={600} height={705} sizes="(max-width: 620px) 50vw, (max-width: 850px) 33vw, 25vw" /> : <span className="product-placeholder">✿</span>}<span className="product-tag">{product.category}</span></div>
                 <div className="product-info"><div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}</div><span className="price">{money(product.price_kobo)}</span></div>
-                <button className="add-btn" onClick={() => addToCart(product)}>Add to bag</button>
+                {product.is_in_stock ? <button className="add-btn" onClick={() => addToCart(product)}>Add to bag</button> : <button className="add-btn" onClick={() => window.open(`https://wa.me/${whatsappNumber(settings.contact_phone)}?text=${encodeURIComponent(`Hello Lace&Logic, please notify me when ${product.name} is back in stock.`)}`, "_blank", "noopener,noreferrer")}>Request restock alert</button>}
               </article>;
             })}
         </div>
@@ -223,6 +224,8 @@ export default function HomePage() {
           <button className="btn" disabled={contactBusy}>{contactBusy ? "Sending..." : "Send message"}</button>
         </form>
       </section>
+
+      <StoreExtras products={products} contactPhone={settings.contact_phone} />
 
       <footer className="footer"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><span>Made for the little things. © {new Date().getFullYear()}</span><div className="footer-links"><Link href="/gallery">Gallery</Link><Link href="/privacy-policy">Privacy policy</Link></div></footer>
 
