@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 
@@ -94,7 +96,7 @@ export default function HomePage() {
     <main className="site-shell">
       <div className="announcement">A LITTLE SOMETHING LOVELY • DELIVERY WITHIN IKORODU</div>
       <nav className="nav">
-        <a className="brand" href="#">Lace<span>&</span>Logic</a>
+        <Link className="brand" href="/">Lace<span>&</span>Logic</Link>
         <div className="nav-links"><a href="#shop">Shop</a><a href="#about">Our vibe</a><a href="#delivery">Delivery</a></div>
         <div className="nav-actions">
           <button className="btn btn-light" onClick={() => setCartOpen(true)}>Bag ({count})</button>
@@ -129,7 +131,7 @@ export default function HomePage() {
               const imageUrl = product.image_path && supabase ? supabase.storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl : null;
               return <article className="product-card" key={product.id}>
                 <div className="product-image">
-                  {imageUrl ? <img src={imageUrl} alt={product.name} loading="lazy" /> : <span className="product-placeholder">✿</span>}
+                  {imageUrl ? <Image src={imageUrl} alt={product.name} width={600} height={705} sizes="(max-width: 620px) 50vw, (max-width: 850px) 33vw, 25vw" /> : <span className="product-placeholder">✿</span>}
                   <span className="product-tag">{product.category}</span>
                 </div>
                 <div className="product-info"><div><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}</div><span className="price">{money(product.price_kobo)}</span></div>
@@ -148,7 +150,7 @@ export default function HomePage() {
         <div className="eyebrow">Delivery notes</div><h2>Ikorodu, we’ve got you.</h2>
         <p className="section-sub">Delivery is currently available within Ikorodu, Lagos. Add your area and a nearby landmark at checkout so we can confirm delivery options and fees.</p>
       </section>
-      <footer className="footer"><a className="brand" href="#">Lace<span>&</span>Logic</a><span>Made for the little things. © {new Date().getFullYear()}</span><a href="/admin">Admin</a></footer>
+      <footer className="footer"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><span>Made for the little things. © {new Date().getFullYear()}</span><Link href="/admin">Admin</Link></footer>
 
       {cartOpen && <div className="cart-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}>
         <aside className="cart-panel" aria-label="Shopping bag">
