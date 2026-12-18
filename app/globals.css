@@ -186,3 +186,54 @@ button:not(:disabled):hover,.btn:not(:disabled):hover { transform:translateY(-2p
 button:not(:disabled):active,.btn:not(:disabled):active { transform:translateY(0) scale(.98); }
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible { outline:3px solid #dca8ba; outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { button,.btn { transition:none; } button:not(:disabled):hover,.btn:not(:disabled):hover { transform:none; } }
+
+
+/* Editorial moodboard and add-to-bag animation */
+.inspiration-section { max-width:1180px; margin:0 auto; padding:0 24px 78px; }
+.inspiration-heading { max-width:560px; margin:0 auto 26px; text-align:center; }
+.inspiration-heading h2 { margin:9px 0; font:600 clamp(30px,4vw,42px) 'Playfair Display',serif; }
+.inspiration-heading p { margin:0; color:var(--muted); font-size:13px; line-height:1.7; }
+.inspiration-grid { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:16px; align-items:stretch; }
+.inspiration-card { position:relative; min-width:0; height:260px; margin:0; overflow:hidden; border-radius:20px; background:#f5e8eb; }
+.inspiration-card.inspiration-tall { height:300px; }
+.inspiration-card img { width:100%; height:100%; display:block; object-fit:cover; transition:transform .45s ease; }
+.inspiration-card:hover img { transform:scale(1.04); }
+.inspiration-card figcaption { position:absolute; left:12px; bottom:12px; padding:8px 12px; border-radius:999px; background:#fffaf7e8; color:#684657; font-size:11px; }
+.cart-product-line { align-items:center; }
+.cart-product-detail { display:flex; align-items:center; gap:11px; min-width:0; }
+.cart-product-detail > div:last-child { min-width:0; }
+.cart-product-detail strong { display:block; overflow-wrap:anywhere; }
+.cart-item-photo { flex:0 0 58px; width:58px; height:64px; display:grid; place-items:center; overflow:hidden; border-radius:10px; background:#f5e8eb; color:#bd8c9e; font-size:24px; }
+.cart-item-photo img { width:100%; height:100%; object-fit:cover; }
+.add-flight { position:fixed; z-index:40; right:22px; bottom:22px; width:220px; height:165px; pointer-events:none; animation:flight-clear 1.45s ease forwards; }
+.flight-bag { position:absolute; right:0; bottom:0; width:148px; min-height:84px; display:grid; justify-items:center; align-content:center; gap:4px; padding:12px; border:1px solid #ead2dc; border-radius:18px; background:#fffaf7; color:#684657; box-shadow:0 12px 40px #68465725; animation:bag-pop .42s cubic-bezier(.2,.8,.2,1.2) both; }
+.bag-symbol { font-size:35px; line-height:1; }
+.flight-bag strong { font-size:11px; }
+.flight-product { position:absolute; z-index:1; right:115px; bottom:90px; width:54px; height:62px; display:grid; place-items:center; overflow:hidden; border:3px solid white; border-radius:10px; background:#f5e8eb; color:#bd8c9e; font-size:25px; box-shadow:0 8px 22px #68465730; animation:product-throw .82s cubic-bezier(.45,0,.7,1) .12s forwards; }
+.flight-product img { width:100%; height:100%; object-fit:cover; }
+@keyframes product-throw {
+  0% { opacity:1; transform:translate(0,0) rotate(-8deg) scale(1); }
+  55% { opacity:1; transform:translate(55px,25px) rotate(12deg) scale(.82); }
+  100% { opacity:0; transform:translate(112px,73px) rotate(25deg) scale(.16); }
+}
+@keyframes bag-pop {
+  0% { opacity:0; transform:translateY(18px) scale(.72); }
+  100% { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes flight-clear {
+  0%,78% { opacity:1; }
+  100% { opacity:0; visibility:hidden; }
+}
+@media(max-width:700px) {
+  .inspiration-section { padding:0 16px 55px; }
+  .inspiration-grid { grid-template-columns:1fr 1fr; gap:10px; }
+  .inspiration-card,.inspiration-card.inspiration-tall { height:190px; }
+  .inspiration-card:first-child { grid-column:1/-1; height:230px; }
+  .add-flight { right:12px; bottom:12px; transform:scale(.9); transform-origin:bottom right; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .inspiration-card img { transition:none; }
+  .add-flight { animation:none; }
+  .flight-product { animation:none; opacity:0; }
+  .flight-bag { animation:none; }
+}
