@@ -224,7 +224,7 @@ export default function HomePage() {
         </form>
       </section>
 
-      <footer className="footer"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><span>Made for the little things. © {new Date().getFullYear()}</span><Link href="/admin">Admin</Link></footer>
+      <footer className="footer"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><span>Made for the little things. © {new Date().getFullYear()}</span><div className="footer-links"><Link href="/gallery">Gallery</Link><Link href="/privacy-policy">Privacy policy</Link><Link href="/admin">Admin</Link></div></footer>
 
       {cartOpen && <div className="cart-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCartOpen(false); }}>
         <aside className="cart-panel" aria-label="Shopping bag">
