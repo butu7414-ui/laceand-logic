@@ -230,7 +230,7 @@ export default function HomePage() {
           </>}
         </aside>
       </div>}
-      {addedProduct && <div key={animationKey} className="add-flight" onAnimationEnd={() => setAddedProduct(null)} aria-live="polite">
+      {addedProduct && <div key={animationKey} className="add-flight" onAnimationEnd={event => { if (event.target === event.currentTarget) setAddedProduct(null); }} aria-live="polite">
         <div className="flight-product">{publicImage(addedProduct.image_path) ? <img src={publicImage(addedProduct.image_path) ?? ""} alt="" /> : <span>✿</span>}</div>
         <div className="flight-bag"><span className="bag-symbol">♡</span><strong>Added to your bag</strong></div>
       </div>}
