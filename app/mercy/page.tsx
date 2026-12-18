@@ -238,13 +238,13 @@ export default function AdminPage() {
     <p className="section-sub">Sign in to manage your shop, offers and customer messages.</p>
     <form className="checkout-form" onSubmit={signIn}>
       <label className="field-label">Admin account</label>
-      <div className="field fixed-email" aria-label="Admin email">{ADMIN_EMAIL}</div>
+      <div className="field fixed-email" aria-label="Admin email hidden" aria-readonly="true" role="textbox" tabIndex={-1}>••••••••••••••••••••</div>
       <label className="field-label" htmlFor="admin-password">Password</label>
       <input id="admin-password" className="field" type="password" autoComplete="current-password" required placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} />
       {message && <p className="form-error" role="alert">{message}</p>}
       <button className="btn" disabled={busy}>{busy ? <><span className="mini-spinner" /> Signing in...</> : "Sign in to admin"}</button>
     </form>
-    <p className="note">Your account is protected by Supabase authentication. The email is already filled in for you.</p>
+    <p className="note">Your account is protected by Supabase authentication. Your admin account is fixed and hidden for security.</p>
     <Link className="note" href="/">← Back to shop</Link>
     </div></main>;
 
