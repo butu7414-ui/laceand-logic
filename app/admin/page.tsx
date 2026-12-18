@@ -1,6 +1,8 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 
 type Product = {
@@ -28,21 +30,21 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function checkAdmin() {
+  const loadProducts = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("products").select("*").order("created_at", { ascending: false });
+    if (error) setMessage(error.message);
+    else setProducts((data ?? []) as Product[]);
+  }, []);
+  const checkAdmin = useCallback(async () => {
     if (!supabase) { setChecking(false); return; }
     const { data } = await supabase.auth.getUser();
     const isAdmin = data.user?.app_metadata?.role === "admin";
     setSignedIn(isAdmin);
     if (isAdmin) await loadProducts();
     setChecking(false);
-  }
-  async function loadProducts() {
-    if (!supabase) return;
-    const { data, error } = await supabase.from("products").select("*").order("created_at", { ascending: false });
-    if (error) setMessage(error.message);
-    else setProducts((data ?? []) as Product[]);
-  }
-  useEffect(() => { void checkAdmin(); }, []);
+  }, [loadProducts]);
+  useEffect(() => { void checkAdmin(); }, [checkAdmin]);
 
   async function signIn(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
@@ -114,7 +116,7 @@ export default function AdminPage() {
   }
 
   if (checking) return <main className="admin-wrap"><div className="admin-card">Checking admin access...</div></main>;
-  if (!hasSupabaseConfig) return <main className="admin-wrap"><div className="admin-card"><a className="brand" href="/">Lace<span>&</span>Logic</a><h1>Admin setup</h1><p>Supabase environment variables are not configured.</p></div></main>;
+  if (!hasSupabaseConfig) return <main className="admin-wrap"><div className="admin-card"><Link className="brand" href="/">Lace<span>&</span>Logic</Link><h1>Admin setup</h1><p>Supabase environment variables are not configured.</p></div></main>;
   if (!signedIn) return <main className="admin-wrap"><div className="admin-card" style={{ maxWidth: 430 }}>
     <a className="brand" href="/">Lace<span>&</span>Logic</a><h1 style={{ fontFamily: "'Playfair Display',serif" }}>Store admin</h1>
     <p className="section-sub">Sign in with your authorised store admin account.</p>
@@ -124,7 +126,7 @@ export default function AdminPage() {
       {message && <p className="note" role="alert">{message}</p>}
       <button className="btn" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
     </form><p className="note">Admin access is controlled by Supabase app metadata, not by a password stored in this website.</p>
-    <a className="note" href="/">← Back to shop</a>
+    <Link className="note" href="/">← Back to shop</Link>
   </div></main>;
 
   return <main className="admin-wrap">
@@ -158,7 +160,7 @@ export default function AdminPage() {
         {products.length === 0 ? <p className="section-sub">No products yet. Add your first one above.</p> : products.map(product => {
           const url = product.image_path && supabase ? supabase.storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl : null;
           return <div className="admin-product" key={product.id}>
-            {url ? <img src={url} alt="" /> : <div style={{ width: 58, height: 58, borderRadius: 10, background: "#f5e8eb", display: "grid", placeItems: "center" }}>✿</div>}
+            {url ? <Image src={url} alt="" width={58} height={58} /> : <div style={{ width: 58, height: 58, borderRadius: 10, background: "#f5e8eb", display: "grid", placeItems: "center" }}>✿</div>}
             <div className="admin-product-info"><strong>{product.name}</strong><small>{naira(product.price_kobo)} · {product.category}</small></div>
             <span className="status">{product.is_published ? "Published" : "Draft"} · {product.is_in_stock ? "In stock" : "Out"}</span>
             <button className="btn btn-light" onClick={() => editProduct(product)}>Edit</button>
