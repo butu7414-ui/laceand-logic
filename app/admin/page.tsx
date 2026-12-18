@@ -243,7 +243,7 @@ export default function AdminPage() {
       <label className="field-label" htmlFor="admin-password">Password</label>
       <input id="admin-password" className="field" type="password" autoComplete="current-password" required placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} />
       {message && <p className="form-error" role="alert">{message}</p>}
-      <button className="btn" disabled={busy}>{busy ? "Signing in..." : "Sign in to admin"}</button>
+      <button className="btn" disabled={busy}>{busy ? <><span className="mini-spinner" /> Signing in...</> : "Sign in to admin"}</button>
     </form>
     <p className="note">Your account is protected by Supabase authentication. The email is already filled in for you.</p>
     <Link className="note" href="/">← Back to shop</Link>
@@ -263,7 +263,7 @@ export default function AdminPage() {
           <input className="field" required minLength={2} maxLength={120} placeholder="Product name" value={name} onChange={e => setName(e.target.value)} />
           <input className="field" required type="number" min="0" max="100000000" step="1" placeholder="Price in Naira (e.g. 3500)" value={price} onChange={e => setPrice(e.target.value)} />
           <input className="field" maxLength={80} placeholder="Category (e.g. Jewellery)" value={category} onChange={e => setCategory(e.target.value)} />
-          <input className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e: ChangeEvent<HTMLInputElement>) => setPhoto(e.target.files?.[0] ?? null)} />
+          <input className="field" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => setPhoto(e.target.files?.[0] ?? null)} />
           <textarea className="field" style={{ gridColumn: "1 / -1", minHeight: 90 }} maxLength={2000} placeholder="Short description (optional)" value={description} onChange={e => setDescription(e.target.value)} />
         </div>
         <div className="admin-checks"><label><input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} /> Publish on storefront</label><label><input type="checkbox" checked={inStock} onChange={e => setInStock(e.target.checked)} /> In stock</label></div>
