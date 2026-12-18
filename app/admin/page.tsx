@@ -32,8 +32,10 @@ const imageUrl = (path: string | null) => path && supabase ? supabase.storage.fr
 async function uploadImageWithProgress(file: File, path: string, onProgress: (value: number) => void): Promise<void> {
   if (!supabase) throw new Error("STORE_NOT_CONNECTED");
   const { data, error } = await supabase.auth.refreshSession();
-  if (error || !data.session) throw new Error("ADMIN_SESSION_EXPIRED");
-  if (data.session.user.app_metadata?.role !== "admin") throw new Error("ADMIN_ROLE_REFRESH_REQUIRED");
+  if (error) throw new Error("ADMIN_SESSION_EXPIRED");
+  const session = data.session;
+  if (!session) throw new Error("ADMIN_SESSION_EXPIRED");
+  if (session.user.app_metadata?.role !== "admin") throw new Error("ADMIN_ROLE_REFRESH_REQUIRED");
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!projectUrl || !publishableKey) throw new Error("STORE_NOT_CONNECTED");
@@ -42,7 +44,7 @@ async function uploadImageWithProgress(file: File, path: string, onProgress: (va
     const request = new XMLHttpRequest();
     request.open("POST", projectUrl + "/storage/v1/object/product-images/" + safePath);
     request.setRequestHeader("apikey", publishableKey);
-    request.setRequestHeader("Authorization", "Bearer " + data.session.access_token);
+    request.setRequestHeader("Authorization", "Bearer " + session.access_token);
     request.setRequestHeader("Content-Type", file.type);
     request.setRequestHeader("x-upsert", "false");
     request.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100))); };
