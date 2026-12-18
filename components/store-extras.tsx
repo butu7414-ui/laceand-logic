@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Product = {
   id: string;
@@ -74,7 +74,7 @@ export default function StoreExtras({ products, contactPhone }: Props) {
     setSavedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
 
-  function sendReview(event: React.FormEvent<HTMLFormElement>) {
+  function sendReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (reviewName.trim().length < 2 || reviewText.trim().length < 5) return;
     openWhatsApp(
@@ -158,7 +158,7 @@ export default function StoreExtras({ products, contactPhone }: Props) {
             </select>
             <textarea className="field" required minLength={5} maxLength={1000} rows={3} placeholder="Tell us what you think..." value={reviewText} onChange={(event) => setReviewText(event.target.value)} />
             <button className="btn btn-light" type="submit">Send review on WhatsApp</button>
-            <small>Reviews are sent to the store for review before being shared publicly.</small>
+            <small>Your review opens as a WhatsApp message. Nothing is posted publicly automatically.</small>
           </form>
         </div>
       </div>
